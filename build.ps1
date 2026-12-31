@@ -1,5 +1,6 @@
 # Makes a new Dictate.exe from src and puts the icon on it. Quits a running Dictate first and starts the new one.
-param($Target = "$env:TEMP\dictate-release", $Source = $PSScriptRoot, $Out = "$PSScriptRoot\Dictate.exe")
+# -Clean deletes the build folder ($Target) afterwards.
+param($Target = "$env:TEMP\dictate-release", $Source = $PSScriptRoot, $Out = "$PSScriptRoot\Dictate.exe", [switch]$Clean)
 $ErrorActionPreference = 'Stop'
 cargo build --release --manifest-path "$Source\Cargo.toml" --target-dir $Target
 if ($LASTEXITCODE) { throw 'build failed' }
@@ -28,4 +29,15 @@ Get-Process Dictate -ErrorAction SilentlyContinue | Stop-Process -Force
 Start-Sleep -Milliseconds 300
 Copy-Item $exe $Out -Force
 Start-Process $Out
+if ($Clean) {
+    if ([string]::IsNullOrWhiteSpace($Target)) { throw 'Refusing to clean empty Target' }
+    $t = [IO.Path]::GetFullPath($Target).TrimEnd('\')
+    $root = [IO.Path]::GetPathRoot($t).TrimEnd('\')
+    $tmp = [IO.Path]::GetFullPath($env:TEMP).TrimEnd('\')
+    $s = [IO.Path]::GetFullPath($Source).TrimEnd('\')
+    $o = [IO.Path]::GetFullPath($Out).TrimEnd('\')
+    $unsafe = ($t -ieq $root) -or ($t -ieq $tmp) -or ($s -ieq $t) -or $s.StartsWith("$t\", [StringComparison]::OrdinalIgnoreCase) -or ($o -ieq $t) -or $o.StartsWith("$t\", [StringComparison]::OrdinalIgnoreCase)
+    if ($unsafe) { throw "Refusing to clean unsafe Target path: $t" }
+    Remove-Item $t -Recurse -Force -ErrorAction SilentlyContinue
+}
 "Built $Out"

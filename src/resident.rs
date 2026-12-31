@@ -18,6 +18,9 @@ use windows::Win32::System::Threading::{
     CreateMutexW, CreateProcessW, GetCurrentProcess, SetProcessWorkingSetSize,
     PROCESS_CREATION_FLAGS, PROCESS_INFORMATION, STARTUPINFOW,
 };
+use windows::Win32::UI::HiDpi::{
+    SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
+};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, VIRTUAL_KEY,
     VK_CONTROL, VK_MENU,
@@ -31,21 +34,17 @@ use windows::Win32::UI::Shell::{
     NIM_DELETE,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu, DestroyWindow,
-    DispatchMessageW, GetCursorPos, GetMessageW, LoadIconW, PostMessageW, PostQuitMessage,
-    RegisterClassW, RegisterWindowMessageW, SetForegroundWindow, TrackPopupMenu, TranslateMessage,
-    HICON, HMENU, IDI_APPLICATION, MF_CHECKED, MF_SEPARATOR, MF_STRING, MSG, RI_KEY_BREAK,
-    RI_KEY_E0, SW_SHOWNORMAL, TPM_LEFTALIGN, TPM_RETURNCMD, TPM_RIGHTBUTTON, WM_APP, WM_DESTROY,
-    WM_INPUT, WM_LBUTTONUP, WM_NULL, WM_RBUTTONUP, WNDCLASSW, WINDOW_EX_STYLE, WS_OVERLAPPED,
+    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetCursorPos, GetMessageW,
+    LoadIconW, PostQuitMessage, RegisterClassW, RegisterWindowMessageW, TranslateMessage, HICON,
+    IDI_APPLICATION, MSG, RI_KEY_BREAK, RI_KEY_E0, SW_SHOWNORMAL, WM_APP, WM_DESTROY, WM_INPUT,
+    WM_LBUTTONUP, WM_RBUTTONUP, WNDCLASSW, WINDOW_EX_STYLE, WS_OVERLAPPED,
 };
+
+use crate::menu::{self, Item};
+use crate::settings;
 
 const WM_TRAY: u32 = WM_APP + 1;
 const TRAY_ID: u32 = 1;
-const ID_CLEANUP: usize = 1001;
-const ID_WORDS: usize = 1002;
-const ID_STARTUP: usize = 1003;
-const ID_QUIT: usize = 1004;
-const ID_ALT: usize = 1005;
 
 static DOWN_CTRL: AtomicBool = AtomicBool::new(false);
 static DOWN_ALT: AtomicBool = AtomicBool::new(false);
@@ -167,13 +166,16 @@ unsafe fn on_raw_input(lparam: LPARAM) {
         let pressed = fresh_press(VK_CONTROL.0, key.VKey, key.Flags, &mut down);
         DOWN_CTRL.store(down, Ordering::Relaxed);
         if pressed {
+            // First, so the new process finds the user's own window in front.
+            menu::dismiss_immediate();
             start_worker(" --talk");
         }
     } else if key.VKey == VK_MENU.0 {
         let mut down = DOWN_ALT.load(Ordering::Relaxed);
         let pressed = fresh_press(VK_MENU.0, key.VKey, key.Flags, &mut down);
         DOWN_ALT.store(down, Ordering::Relaxed);
-        if pressed && crate::settings::right_alt() {
+        if pressed && settings::right_alt() {
+            menu::dismiss_immediate();
             mask_alt();
             start_worker(" --talk-alt");
         }
@@ -209,15 +211,6 @@ unsafe fn tray_add(hwnd: HWND) {
 unsafe fn tray_remove(hwnd: HWND) {
     let data = tray_base(hwnd);
     let _ = Shell_NotifyIconW(NIM_DELETE, &data);
-}
-
-fn add_item(menu: HMENU, id: usize, text: PCWSTR, checked: bool) {
-    let flags = if checked {
-        MF_STRING | MF_CHECKED
-    } else {
-        MF_STRING
-    };
-    let _ = unsafe { AppendMenuW(menu, flags, id, text) };
 }
 
 fn start_with_windows() -> bool {
@@ -260,7 +253,7 @@ fn set_start_with_windows(on: bool) {
 }
 
 fn open_words() {
-    let path = crate::settings::words_file();
+    let path = settings::words_file();
     // create_new never overwrites an existing file.
     let _ = std::fs::OpenOptions::new()
         .write(true)
@@ -279,49 +272,45 @@ fn open_words() {
     }
 }
 
-fn popup_menu(hwnd: HWND) {
-    let Ok(menu) = (unsafe { CreatePopupMenu() }) else {
-        return;
-    };
-    let cleanup = crate::settings::cleanup();
-    let right_alt = crate::settings::right_alt();
-    let startup = start_with_windows();
-    add_item(menu, ID_CLEANUP, w!("Clean up dictation"), cleanup);
-    add_item(menu, ID_ALT, w!("Right Alt too"), right_alt);
-    add_item(menu, ID_WORDS, w!("Words to recognize..."), false);
-    let _ = unsafe { AppendMenuW(menu, MF_SEPARATOR, 0, w!("")) };
-    add_item(menu, ID_STARTUP, w!("Start with Windows"), startup);
-    let _ = unsafe { AppendMenuW(menu, MF_SEPARATOR, 0, w!("")) };
-    add_item(menu, ID_QUIT, w!("Quit"), false);
+/// Saves one switch and returns what is really saved now.
+fn set_switch(item: Item, on: bool) -> bool {
+    match item {
+        Item::Cleanup => {
+            settings::set_cleanup(on);
+            settings::cleanup()
+        }
+        Item::RightAlt => {
+            settings::set_right_alt(on);
+            settings::right_alt()
+        }
+        Item::Startup => {
+            set_start_with_windows(on);
+            start_with_windows()
+        }
+        Item::Words | Item::Quit => false,
+    }
+}
 
+fn quit(hwnd: HWND) {
+    let _ = unsafe { DestroyWindow(hwnd) };
+}
+
+fn popup_menu(hwnd: HWND) {
     let mut point = POINT::default();
     let _ = unsafe { GetCursorPos(&mut point) };
-    let _ = unsafe { SetForegroundWindow(hwnd) };
-    let command = unsafe {
-        TrackPopupMenu(
-            menu,
-            TPM_LEFTALIGN | TPM_RIGHTBUTTON | TPM_RETURNCMD,
-            point.x,
-            point.y,
-            None,
-            hwnd,
-            None,
-        )
-    }
-    .0 as usize;
-    let _ = unsafe { PostMessageW(Some(hwnd), WM_NULL, WPARAM(0), LPARAM(0)) };
-    let _ = unsafe { DestroyMenu(menu) };
-    trim();
-    match command {
-        ID_CLEANUP => crate::settings::set_cleanup(!cleanup),
-        ID_ALT => crate::settings::set_right_alt(!right_alt),
-        ID_WORDS => open_words(),
-        ID_STARTUP => set_start_with_windows(!startup),
-        ID_QUIT => {
-            let _ = unsafe { DestroyWindow(hwnd) };
-        }
-        _ => {}
-    }
+    let state = menu::State {
+        cleanup: settings::cleanup(),
+        right_alt: settings::right_alt(),
+        startup: start_with_windows(),
+        word_count: settings::words().len(),
+    };
+    let actions = menu::Actions {
+        set: set_switch,
+        words: open_words,
+        quit,
+        closed: trim,
+    };
+    menu::toggle(hwnd, point, state, actions);
 }
 
 unsafe extern "system" fn wndproc(
@@ -349,6 +338,7 @@ unsafe extern "system" fn wndproc(
         return LRESULT(0);
     }
     if msg == WM_DESTROY {
+        menu::dismiss_immediate();
         tray_remove(hwnd);
         PostQuitMessage(0);
         return LRESULT(0);
@@ -357,6 +347,7 @@ unsafe extern "system" fn wndproc(
 }
 
 pub fn run() {
+    let _ = unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
     let Ok(mutex) = (unsafe { CreateMutexW(None, false, w!("Local\\Dictate by hold")) }) else {
         return;
     };

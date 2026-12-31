@@ -4,6 +4,7 @@
 #![windows_subsystem = "windows"]
 
 mod bar;
+mod menu;
 mod mic;
 mod net;
 mod put;
@@ -18,7 +19,8 @@ fn main() {
     match args.first().map(String::as_str) {
         Some("--talk") => talk::run(VK_RCONTROL),
         Some("--talk-alt") => talk::run(VK_RMENU),
-        // For checking the look: writes one .bmp per state into the given folder.
+        // For checking the look: debug builds write one .bmp per state into the given folder.
+        #[cfg(debug_assertions)]
         Some("--shots") => bar::shots(args.get(1).expect("--shots needs a folder")),
         _ => resident::run(),
     }

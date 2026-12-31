@@ -74,7 +74,8 @@ Transcription is powered by Google's Gemini `gemini-transcribe-live-1` API, and 
 | File | Purpose |
 | --- | --- |
 | `src/main.rs` | Entry point and mode dispatch |
-| `src/resident.rs` | Resident key listener, single-instance handling, and tray menu |
+| `src/resident.rs` | Resident key listener, single-instance handling, and tray icon |
+| `src/menu.rs` | Tray menu window, rendering and animations |
 | `src/talk.rs` | One dictation session from start to finish |
 | `src/bar.rs` | Floating pill HUD rendering and animations |
 | `src/mic.rs` | Microphone capture |
@@ -98,10 +99,10 @@ For manual testing, debug builds read a 16 kHz mono WAV file instead of the micr
 $env:DICTATE_WAV = "C:\path\to\sample.wav"
 ```
 
-To capture screenshots of every HUD state, run:
+Debug builds can also save a picture of every HUD and tray menu state into a folder:
 
 ```powershell
-Dictate.exe --shots FOLDER
+cargo run -- --shots FOLDER
 ```
 
 ## Uninstall

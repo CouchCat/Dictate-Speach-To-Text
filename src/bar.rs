@@ -101,6 +101,7 @@ impl Style {
         }
     }
 
+    #[cfg(any(test, debug_assertions))]
     pub fn dark() -> Style {
         Style {
             theme: Theme::Dark,
@@ -109,6 +110,7 @@ impl Style {
         }
     }
 
+    #[cfg(any(test, debug_assertions))]
     pub fn light() -> Style {
         Style {
             theme: Theme::Light,
@@ -117,7 +119,7 @@ impl Style {
         }
     }
 
-    fn palette(self) -> Palette {
+    pub(crate) fn palette(self) -> Palette {
         match (self.theme, self.high_contrast) {
             (Theme::Dark, false) => Palette {
                 surface: (48.0 / 255.0, 48.0 / 255.0, 48.0 / 255.0),
@@ -195,34 +197,34 @@ impl Style {
     }
 }
 
-type Color = (f32, f32, f32);
+pub(crate) type Color = (f32, f32, f32);
 
 #[derive(Clone, Copy)]
-struct Palette {
-    surface: Color,
-    ring: Color,
-    ring_a: f32,
-    text_primary: Color,
-    text_primary_a: f32,
-    text_secondary: Color,
-    text_secondary_a: f32,
+pub(crate) struct Palette {
+    pub(crate) surface: Color,
+    pub(crate) ring: Color,
+    pub(crate) ring_a: f32,
+    pub(crate) text_primary: Color,
+    pub(crate) text_primary_a: f32,
+    pub(crate) text_secondary: Color,
+    pub(crate) text_secondary_a: f32,
     text_placeholder: Color,
     text_placeholder_a: f32,
-    fill_field: Color,
-    fill_field_a: f32,
-    fill_pressed: Color,
-    fill_pressed_a: f32,
+    pub(crate) fill_field: Color,
+    pub(crate) fill_field_a: f32,
+    pub(crate) fill_pressed: Color,
+    pub(crate) fill_pressed_a: f32,
     line_weight: i32,
-    control_weight: i32,
-    light_on_dark: bool,
+    pub(crate) control_weight: i32,
+    pub(crate) light_on_dark: bool,
 }
 
-const SHADOW_RGB: Color = (11.0 / 255.0, 11.0 / 255.0, 11.0 / 255.0);
+pub(crate) const SHADOW_RGB: Color = (11.0 / 255.0, 11.0 / 255.0, 11.0 / 255.0);
 const GLOW_BLUE: Color = (84.0 / 255.0, 150.0 / 255.0, 232.0 / 255.0);
 const GLOW_INDIGO: Color = (132.0 / 255.0, 116.0 / 255.0, 240.0 / 255.0);
 const GLOW_CORAL: Color = (222.0 / 255.0, 116.0 / 255.0, 84.0 / 255.0);
 
-const BAR_PROFILE: [f32; 5] = [0.38, 0.72, 1.0, 0.72, 0.38];
+pub(crate) const BAR_PROFILE: [f32; 5] = [0.38, 0.72, 1.0, 0.72, 0.38];
 
 const WORD_REVEAL_S: f32 = 0.22;
 const FACE_EXIT_S: f32 = 0.14;
@@ -408,7 +410,7 @@ fn over(px: &mut [u32], i: usize, r: f32, g: f32, b: f32, a: f32) {
 }
 
 #[inline]
-fn solid(px: &mut [u32], i: usize, c: Color, a: f32) {
+pub(crate) fn solid(px: &mut [u32], i: usize, c: Color, a: f32) {
     let a = a.clamp(0.0, 1.0);
     if a <= 0.0 {
         return;
@@ -417,7 +419,7 @@ fn solid(px: &mut [u32], i: usize, c: Color, a: f32) {
 }
 
 #[inline]
-fn clip_box(xa: f32, ya: f32, xb: f32, yb: f32, w: i32, h: i32) -> (i32, i32, i32, i32) {
+pub(crate) fn clip_box(xa: f32, ya: f32, xb: f32, yb: f32, w: i32, h: i32) -> (i32, i32, i32, i32) {
     let x0 = (xa.floor() as i32).max(0);
     let y0 = (ya.floor() as i32).max(0);
     let x1 = (xb.ceil() as i32).min(w);
@@ -426,7 +428,7 @@ fn clip_box(xa: f32, ya: f32, xb: f32, yb: f32, w: i32, h: i32) -> (i32, i32, i3
 }
 
 #[inline]
-fn falloff(d: f32, r: f32) -> f32 {
+pub(crate) fn falloff(d: f32, r: f32) -> f32 {
     if r <= 0.0 {
         return if d <= 0.0 { 1.0 } else { 0.0 };
     }
@@ -441,23 +443,23 @@ fn smoothstep(x: f32) -> f32 {
 }
 
 #[inline]
-fn ease_out_cubic(x: f32) -> f32 {
+pub(crate) fn ease_out_cubic(x: f32) -> f32 {
     let inv = 1.0 - x.clamp(0.0, 1.0);
     1.0 - inv * inv * inv
 }
 
 #[inline]
-fn lerp(a: f32, b: f32, t: f32) -> f32 {
+pub(crate) fn lerp(a: f32, b: f32, t: f32) -> f32 {
     a + (b - a) * t
 }
 
 #[inline]
-fn lerp_color(a: Color, b: Color, t: f32) -> Color {
+pub(crate) fn lerp_color(a: Color, b: Color, t: f32) -> Color {
     (lerp(a.0, b.0, t), lerp(a.1, b.1, t), lerp(a.2, b.2, t))
 }
 
 #[inline]
-fn seg_dist(x: f32, y: f32, ax: f32, ay: f32, bx: f32, by: f32) -> f32 {
+pub(crate) fn seg_dist(x: f32, y: f32, ax: f32, ay: f32, bx: f32, by: f32) -> f32 {
     let vx = bx - ax;
     let vy = by - ay;
     let wx = x - ax;
@@ -577,7 +579,8 @@ pub fn draw(args: &DrawArgs) -> Frame {
         }
     }
     if need_xform {
-        transform_frame(&mut frame, args.motion, scale);
+        let ay = ch as f32 - BOTTOM_PAD_DIP * scale;
+        transform_frame(&mut frame, args.motion, cw as f32 * 0.5, ay, scale);
     }
 
     frame
@@ -1474,6 +1477,15 @@ fn cached_font_2x(font_dip: f32, weight: i32, scale: f32) -> HFONT {
     })
 }
 
+/// Frees the cached fonts. The waiting process calls this when its menu closes.
+pub(crate) fn release_fonts() {
+    FONT_CACHE.with(|cache| {
+        for (_, raw) in cache.borrow_mut().drain() {
+            let _ = unsafe { DeleteObject(HFONT(raw as *mut c_void).into()) };
+        }
+    });
+}
+
 struct DibDc {
     dc: HDC,
     bmp: HBITMAP,
@@ -1608,7 +1620,7 @@ fn measure_2x(dc: HDC, text: &[u16]) -> i32 {
     }
 }
 
-fn measure_font_dip(text: &str, font_dip: f32, weight: i32, scale: f32) -> f32 {
+pub(crate) fn measure_font_dip(text: &str, font_dip: f32, weight: i32, scale: f32) -> f32 {
     if text.is_empty() {
         return 0.0;
     }
@@ -1658,6 +1670,22 @@ fn baseline_y_2x(dib_h_2x: i32, tm: &TEXTMETRICW, font_dip: f32, scale: f32) -> 
     (baseline - ascent).round() as i32
 }
 
+/// The height and coverage of one line of text, `w1` pixels wide.
+fn text_coverage(text: &str, font_dip: f32, weight: i32, w1: usize, light_on_dark: bool, scale: f32) -> Option<(usize, Vec<f32>)> {
+    let font = cached_font_2x(font_dip, weight, scale);
+    if font.is_invalid() {
+        return None;
+    }
+    let h1 = ((font_dip * 2.1 * scale).ceil() as usize).max(8);
+    let dib = DibDc::new(font, (w1 * 2) as i32, (h1 * 2) as i32)?;
+    let y_dib = baseline_y_2x(dib.h, &dib.metrics(), font_dip, scale);
+    let wide: Vec<u16> = text.encode_utf16().collect();
+    dib.draw_text(0, y_dib, &wide);
+    let mut cov = vec![0.0f32; w1 * h1];
+    dib.downsample(&mut cov, w1, h1, light_on_dark);
+    Some((h1, cov))
+}
+
 #[allow(clippy::too_many_arguments)]
 fn draw_single_text(
     s: &mut Surface,
@@ -1677,22 +1705,8 @@ fn draw_single_text(
     if text.is_empty() || alpha <= 0.001 || max_w <= 1.0 {
         return;
     }
-    let font = cached_font_2x(font_dip, weight, scale);
-    if font.is_invalid() {
-        return;
-    }
     let w1 = (max_w.ceil() as usize).max(1);
-    let h1 = ((font_dip * 2.1 * scale).ceil() as usize).max(8);
-    let Some(dib) = DibDc::new(font, (w1 * 2) as i32, (h1 * 2) as i32) else {
-        return;
-    };
-    let tm = dib.metrics();
-    let y_dib = baseline_y_2x(dib.h, &tm, font_dip, scale);
-    let wide: Vec<u16> = text.encode_utf16().collect();
-    dib.draw_text(0, y_dib, &wide);
-
-    let mut cov_buf = vec![0.0f32; w1 * h1];
-    dib.downsample(&mut cov_buf, w1, h1, light_on_dark);
+    let Some((h1, cov_buf)) = text_coverage(text, font_dip, weight, w1, light_on_dark, scale) else { return };
 
     let xs = x0.round() as i32;
     let ys = (cy - h1 as f32 * 0.5).round() as i32;
@@ -1715,6 +1729,48 @@ fn draw_single_text(
             }
         }
     }
+}
+
+/// One line of text as coverage, 0 to 255, so it can be drawn again and again without GDI.
+pub(crate) struct TextMask {
+    pub w: i32,
+    pub h: i32,
+    pub cov: Vec<u8>,
+}
+
+/// Only as wide as the text, and never wider than `max_w` pixels.
+pub(crate) fn rasterize_text_mask(text: &str, font_dip: f32, weight: i32, max_w: f32, light_on_dark: bool, scale: f32) -> TextMask {
+    // Two more pixels: a glyph may lean out a little past its width.
+    let w = (measure_font_dip(text, font_dip, weight, scale) * scale + 2.0).min(max_w).ceil().max(1.0) as usize;
+    match text_coverage(text, font_dip, weight, w, light_on_dark, scale) {
+        Some((h, cov)) => TextMask { w: w as i32, h: h as i32, cov: cov.into_iter().map(|c| quant(c) as u8).collect() },
+        None => TextMask { w: 0, h: 0, cov: Vec::new() },
+    }
+}
+
+/// Draws a mask from `x0` on, centered on `cy`, clipped on the right at `max_x` pixels.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn blit_text_mask_clipped(px: &mut [u32], fw: i32, fh: i32, mask: &TextMask, x0: f32, cy: f32, max_x: i32, c: Color, alpha: f32) {
+    if alpha <= 0.001 || mask.cov.is_empty() {
+        return;
+    }
+    let xs = x0.round() as i32;
+    let ys = (cy - mask.h as f32 * 0.5).round() as i32;
+    let x_end = (xs + mask.w).min(fw).min(max_x);
+    for y in ys.max(0)..(ys + mask.h).min(fh) {
+        for x in xs.max(0)..x_end {
+            let cov = mask.cov[((y - ys) * mask.w + x - xs) as usize];
+            if cov > 0 {
+                solid(px, (y * fw + x) as usize, c, alpha * f32::from(cov) * (1.0 / 255.0));
+            }
+        }
+    }
+}
+
+/// Draws a mask from `x0` on, centered on `cy`, in pixels.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn blit_text_mask(px: &mut [u32], fw: i32, fh: i32, mask: &TextMask, x0: f32, cy: f32, c: Color, alpha: f32) {
+    blit_text_mask_clipped(px, fw, fh, mask, x0, cy, fw, c, alpha);
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1902,22 +1958,27 @@ fn blur_frame_bbox(f: &mut Frame, r: usize) {
     }
 }
 
-fn transform_frame(f: &mut Frame, motion: Motion, scale: f32) {
-    let fw = f.w;
-    let fh = f.h;
-    let ax = fw as f32 * 0.5;
-    let ay = fh as f32 - BOTTOM_PAD_DIP * scale;
+/// Scales around the point (ax, ay), then slides and fades the whole picture.
+fn transform_frame(f: &mut Frame, motion: Motion, ax: f32, ay: f32, scale: f32) {
+    let src = f.px.clone();
+    transform_into(&src, &mut f.px, f.w, f.h, motion, ax, ay, scale);
+}
+
+/// Like `transform_frame`, from one picture into another of the same size.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn transform_into(src: &[u32], dst: &mut [u32], fw: i32, fh: i32, motion: Motion, ax: f32, ay: f32, scale: f32) {
     let inv_s = 1.0 / motion.scale.max(0.05);
     let dy = motion.translate_y * scale;
     let op = motion.opacity.clamp(0.0, 1.0);
-    let src = f.px.clone();
-    f.px.fill(0);
+    dst.fill(0);
 
-    let sample = |sx: i32, sy: i32| -> (f32, f32, f32, f32) {
+    let sample = |sx: i32, sy: i32| -> u32 {
         if sx < 0 || sy < 0 || sx >= fw || sy >= fh {
-            return (0.0, 0.0, 0.0, 0.0);
+            return 0;
         }
-        let p = src[(sy * fw + sx) as usize];
+        src[(sy * fw + sx) as usize]
+    };
+    let split = |p: u32| -> (f32, f32, f32, f32) {
         (
             ((p >> 16) & 255) as f32 * (1.0 / 255.0),
             ((p >> 8) & 255) as f32 * (1.0 / 255.0),
@@ -1926,6 +1987,8 @@ fn transform_frame(f: &mut Frame, motion: Motion, scale: f32) {
         )
     };
 
+    // Most of the picture is one flat color, so the last flat result is nearly always the next one too.
+    let mut flat = (0u32, 0u32);
     for y in 0..fh {
         let syf = ay + (y as f32 + 0.5 - ay - dy) * inv_s - 0.5;
         if syf < -1.0 || syf >= fh as f32 {
@@ -1945,6 +2008,15 @@ fn transform_frame(f: &mut Frame, motion: Motion, scale: f32) {
             let p10 = sample(sx0 + 1, sy0);
             let p01 = sample(sx0, sy0 + 1);
             let p11 = sample(sx0 + 1, sy0 + 1);
+            if p00 == p10 && p00 == p01 && p00 == p11 {
+                if p00 != flat.0 {
+                    let (r, g, b, a) = split(p00);
+                    flat = (p00, if a * op <= 0.001 { 0 } else { pack(r * op, g * op, b * op, a * op) });
+                }
+                dst[row + x as usize] = flat.1;
+                continue;
+            }
+            let (p00, p10, p01, p11) = (split(p00), split(p10), split(p01), split(p11));
             let w00 = (1.0 - fx) * (1.0 - fy);
             let w10 = fx * (1.0 - fy);
             let w01 = (1.0 - fx) * fy;
@@ -1956,11 +2028,12 @@ fn transform_frame(f: &mut Frame, motion: Motion, scale: f32) {
             let r = (p00.0 * w00 + p10.0 * w10 + p01.0 * w01 + p11.0 * w11) * op;
             let g = (p00.1 * w00 + p10.1 * w10 + p01.1 * w01 + p11.1 * w11) * op;
             let b = (p00.2 * w00 + p10.2 * w10 + p01.2 * w01 + p11.2 * w11) * op;
-            f.px[row + x as usize] = pack(r, g, b, a);
+            dst[row + x as usize] = pack(r, g, b, a);
         }
     }
 }
 
+#[cfg(debug_assertions)]
 pub fn shots(folder: &str) {
     let dir = std::path::Path::new(folder);
     let _ = std::fs::create_dir_all(dir);
@@ -2415,9 +2488,11 @@ pub fn shots(folder: &str) {
         lines.push_str(&format!("{name}: {ms:.3} ms\n"));
     }
     let _ = std::fs::write(dir.join("times.txt"), lines);
+    crate::menu::shots(folder);
 }
 
-fn to_bmp(f: &Frame, bg: (u8, u8, u8)) -> Vec<u8> {
+#[cfg(debug_assertions)]
+pub(crate) fn to_bmp(f: &Frame, bg: (u8, u8, u8)) -> Vec<u8> {
     let w = f.w;
     let h = f.h;
     let pix = (w as usize) * (h as usize);
