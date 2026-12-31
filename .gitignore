@@ -1,0 +1,10 @@
+/target/
+Dictate.exe
+Dictate.ini
+words.txt
+*.bmp
+*.png
+*.wav
+*.log
+.DS_Store
+Thumbs.db
